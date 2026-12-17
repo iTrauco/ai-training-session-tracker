@@ -1,0 +1,12 @@
+.clasp*.json
+.clasprc.json
+node_modules/
+package-lock.json
+.DS_Store
+*.log
+.env
+.vscode/
+*.swp
+*~
+jsconfig.json
+package.json

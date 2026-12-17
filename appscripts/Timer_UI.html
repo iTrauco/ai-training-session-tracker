@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Timer_Styles'); ?>
+</head>
+<body>
+  <div class="section">
+    <div class="section-title">SESSION ID</div>
+    <input type="text" id="sessionIdInput" placeholder="Paste session ID or generate for testing..." />
+    <button onclick="generateId()" style="margin-top:5px;background:#607D8B;color:white;">Generate (Test Only)</button>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">TOPIC</div>
+    <div class="topic-container">
+      <input type="text" id="topicInput" placeholder="Start typing to filter..." oninput="filterTopics()" onfocus="showTopicDropdown()" autocomplete="off" />
+      <div id="topicDropdown" class="topic-dropdown"></div>
+    </div>
+    <div id="categoryDisplay" style="font-size:11px;color:#666;margin-top:5px;">Category: -</div>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">TASK TYPE</div>
+    <div class="btn-row">
+      <button class="task-btn client-btn" id="btnClient" onclick="setTaskType('Client')">CLIENT</button>
+      <button class="task-btn expert-btn" id="btnExpert" onclick="setTaskType('Expert')">EXPERT</button>
+    </div>
+  </div>
+  
+  <div id="guide">Select task type above...</div>
+  
+  <div id="expertDescriptionSection" class="section" style="display:none;">
+    <div class="section-title">TOPIC DESCRIPTION (Expert)</div>
+    <textarea id="topicDescription" placeholder="Brief description of your expertise on this topic..."></textarea>
+  </div>
+  
+  <div id="rambleWarning">⚠️ RAMBLING! PASS IT BACK! ⚠️</div>
+  
+  <div id="timer">0:00</div>
+  <div id="status" class="waiting">Waiting</div>
+  
+  <div class="btn-row">
+    <button class="start" id="btnStartStop" onclick="toggleSession()">▶ START</button>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">WHO'S TALKING</div>
+    <div class="btn-row">
+      <button class="talk-btn me" id="btnMe" onclick="logSpeaker('me')">ME</button>
+      <button class="talk-btn other" id="btnOther" onclick="logSpeaker('other')">OTHER</button>
+    </div>
+    <div id="talkSummary">
+      Switches: <strong id="switchCount">0</strong> | 
+      Me: <strong id="meTime">0:00</strong> | 
+      Other: <strong id="otherTime">0:00</strong>
+    </div>
+    <div id="balanceBar"><div id="balanceFill"></div></div>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">SESSION LOG</div>
+    <div id="talkLog"><span style="color:#999;">Switches will appear here...</span></div>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">QUESTION (manual)</div>
+    <textarea id="manualQuestion" placeholder="Type your question here..."></textarea>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">NOTES / COMMENTS</div>
+    <textarea id="sessionNotes" placeholder="Any notes about this session..."></textarea>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">ISSUE REPORTS</div>
+    <div class="btn-row">
+      <button class="report-btn" onclick="logIssue()">⚠️ Report Issue</button>
+    </div>
+    <div id="issueLog"><span style="color:#999;">No issues reported</span></div>
+    <div id="issueCount" style="font-size:11px;margin-top:5px;">Issues: 0</div>
+  </div>
+  
+  <div class="section">
+    <div class="checkbox-row">
+      <input type="checkbox" id="withinLimits" onchange="toggleWithinLimits()">
+      <label for="withinLimits">Within Limits (~4 min)</label>
+    </div>
+  </div>
+  
+  <div id="previewSection" class="section" style="display:none;">
+    <div class="section-title">SESSION PREVIEW</div>
+    <pre id="previewContent" style="font-size:11px;background:#fff;padding:8px;border-radius:3px;white-space:pre-wrap;"></pre>
+  </div>
+  
+  <div class="btn-row">
+    <button class="log" onclick="logSession()">📝 Log & Archive</button>
+    <button class="reset" onclick="resetSession()">↺ Reset</button>
+  </div>
+  
+  <script>
+    var topicsData = <?!= topicsJson ?>;
+  </script>
+  <?!= include('Timer_Script'); ?>
+</body>
+</html>

@@ -1,0 +1,508 @@
+<script>
+  let interval;
+  let startTime = null;
+  let sessionStartTimestamp = null;
+  let sessionEndTimestamp = null;
+  let currentSpeaker = null;
+  let speakerStartTime = null;
+  let meTotal = 0;
+  let otherTotal = 0;
+  let speakerLog = [];
+  let switchCount = 0;
+  let currentTaskType = null;
+  let currentTopic = null;
+  let currentCategory = null;
+  let firstEntry = true;
+  let rambleWarnings = 0;
+  let currentRambling = false;
+  let meTurnLengths = [];
+  let otherTurnLengths = [];
+  let issueReports = [];
+  const RAMBLE_LIMIT = 25;
+  
+  function filterTopics() {
+    const input = document.getElementById('topicInput');
+    const dropdown = document.getElementById('topicDropdown');
+    const filter = input.value.toLowerCase();
+    
+    dropdown.innerHTML = '';
+    
+    const matches = topicsData.filter(t => 
+      t.topic.toLowerCase().includes(filter) || 
+      t.category.toLowerCase().includes(filter)
+    );
+    
+    if (matches.length === 0) {
+      dropdown.style.display = 'none';
+      return;
+    }
+    
+    matches.forEach(t => {
+      const item = document.createElement('div');
+      item.className = 'topic-item';
+      item.innerHTML = '<div>' + t.topic + '</div><div class="topic-category">' + t.category + '</div>';
+      item.onclick = function() { selectTopic(t); };
+      dropdown.appendChild(item);
+    });
+    
+    dropdown.style.display = 'block';
+  }
+  
+  function showTopicDropdown() {
+    const dropdown = document.getElementById('topicDropdown');
+    const input = document.getElementById('topicInput');
+    
+    if (input.value === '') {
+      dropdown.innerHTML = '';
+      topicsData.forEach(t => {
+        const item = document.createElement('div');
+        item.className = 'topic-item';
+        item.innerHTML = '<div>' + t.topic + '</div><div class="topic-category">' + t.category + '</div>';
+        item.onclick = function() { selectTopic(t); };
+        dropdown.appendChild(item);
+      });
+    }
+    
+    dropdown.style.display = 'block';
+  }
+  
+  function selectTopic(t) {
+    document.getElementById('topicInput').value = t.topic;
+    document.getElementById('topicDropdown').style.display = 'none';
+    document.getElementById('categoryDisplay').textContent = 'Category: ' + t.category;
+    currentTopic = t.topic;
+    currentCategory = t.category;
+  }
+  
+  document.addEventListener('click', function(e) {
+    const container = document.querySelector('.topic-container');
+    if (container && !container.contains(e.target)) {
+      document.getElementById('topicDropdown').style.display = 'none';
+    }
+  });
+  
+  function generateId() {
+    const now = new Date();
+    const id = 'S-' + now.getFullYear() + 
+      String(now.getMonth()+1).padStart(2,'0') + 
+      String(now.getDate()).padStart(2,'0') + '-' +
+      String(now.getHours()).padStart(2,'0') +
+      String(now.getMinutes()).padStart(2,'0') +
+      String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('sessionIdInput').value = id;
+  }
+  
+  function setTaskType(type) {
+    currentTaskType = type;
+    document.getElementById('btnClient').classList.toggle('active', type === 'Client');
+    document.getElementById('btnExpert').classList.toggle('active', type === 'Expert');
+    document.getElementById('expertDescriptionSection').style.display = (type === 'Expert') ? 'block' : 'none';
+    updateGuide(type);
+  }
+  
+  function updateGuide(taskType) {
+    const guide = document.getElementById('guide');
+    if (taskType === 'Client') {
+      guide.className = '';
+      guide.innerHTML = '<strong>CLIENT</strong>: Ask question → Listen → Follow-up';
+    } else if (taskType === 'Expert') {
+      guide.className = 'expert';
+      guide.innerHTML = '<strong>EXPERT</strong>: State expertise → Answer → Back & forth';
+    } else {
+      guide.innerHTML = 'Select task type above...';
+    }
+  }
+  
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  
+  function getElapsedTime() {
+    if (!startTime) return '0:00';
+    return formatTime((Date.now() - startTime) / 1000);
+  }
+  
+  function toggleSession() {
+    if (!startTime) {
+      startSession();
+    } else {
+      endSession();
+    }
+  }
+  
+  function startSession() {
+    if (startTime) return;
+    
+    const sessionId = document.getElementById('sessionIdInput').value;
+    if (!sessionId) {
+      alert('Enter or generate a Session ID first!');
+      return;
+    }
+    if (!currentTopic) {
+      alert('Select a Topic first!');
+      return;
+    }
+    if (!currentTaskType) {
+      alert('Select Task Type first!');
+      return;
+    }
+    
+    startTime = Date.now();
+    sessionStartTimestamp = new Date().toISOString();
+    interval = setInterval(updateTimer, 1000);
+    updateTimer();
+    document.getElementById('btnStartStop').textContent = '■ STOP';
+    document.getElementById('btnStartStop').classList.add('running');
+  }
+  
+  function endSession() {
+    if (!startTime) return;
+    
+    sessionEndTimestamp = new Date().toISOString();
+    
+    if (currentSpeaker && speakerStartTime) {
+      const elapsed = (Date.now() - speakerStartTime) / 1000;
+      if (currentSpeaker === 'me') {
+        meTotal += elapsed;
+        meTurnLengths.push(elapsed);
+      } else {
+        otherTotal += elapsed;
+        otherTurnLengths.push(elapsed);
+      }
+      updateTalkSummary();
+    }
+    
+    clearInterval(interval);
+    document.getElementById('status').textContent = 'Ended';
+    document.getElementById('status').className = 'waiting';
+    document.getElementById('rambleWarning').style.display = 'none';
+    document.getElementById('btnStartStop').textContent = '▶ START';
+    document.getElementById('btnStartStop').classList.remove('running');
+    
+    showPreview();
+  }
+  
+  function showPreview() {
+    const sessionId = document.getElementById('sessionIdInput').value;
+    const manualQ = document.getElementById('manualQuestion').value;
+    const topicDesc = document.getElementById('topicDescription').value;
+    const notes = document.getElementById('sessionNotes').value;
+    const withinLimits = document.getElementById('withinLimits').checked;
+    
+    const totalTalk = meTotal + otherTotal;
+    const mePct = totalTalk > 0 ? Math.round((meTotal / totalTalk) * 100) : 50;
+    const otherPct = 100 - mePct;
+    
+    const duration = document.getElementById('timer').textContent;
+    
+    let preview = '=== SESSION PREVIEW ===\n\n';
+    preview += 'Session ID: ' + sessionId + '\n';
+    preview += 'Task Type: ' + currentTaskType + '\n';
+    preview += 'Category: ' + currentCategory + '\n';
+    preview += 'Topic: ' + currentTopic + '\n';
+    preview += 'Duration: ' + duration + '\n';
+    preview += 'Talk Balance: ' + mePct + '% Me / ' + otherPct + '% Other\n';
+    preview += 'Switches: ' + switchCount + '\n';
+    preview += 'Ramble Warnings: ' + rambleWarnings + '\n';
+    preview += 'Issues: ' + issueReports.length + '\n';
+    if (manualQ) preview += 'Question: ' + manualQ + '\n';
+    if (notes) preview += 'Notes: ' + notes + '\n';
+    
+    document.getElementById('previewContent').textContent = preview;
+    document.getElementById('previewSection').style.display = 'block';
+  }
+  
+  function updateTimer() {
+    if (!startTime) return;
+    
+    const elapsed = (Date.now() - startTime) / 1000;
+    document.getElementById('timer').textContent = formatTime(elapsed);
+    
+    if (currentSpeaker === 'me' && speakerStartTime) {
+      const talkingTime = (Date.now() - speakerStartTime) / 1000;
+      if (talkingTime >= RAMBLE_LIMIT) {
+        document.getElementById('rambleWarning').style.display = 'block';
+        if (!currentRambling) {
+          rambleWarnings++;
+          currentRambling = true;
+        }
+      } else {
+        document.getElementById('rambleWarning').style.display = 'none';
+      }
+    } else {
+      document.getElementById('rambleWarning').style.display = 'none';
+      currentRambling = false;
+    }
+    
+    if (currentSpeaker && speakerStartTime) {
+      const speakerElapsed = (Date.now() - speakerStartTime) / 1000;
+      if (currentSpeaker === 'me') {
+        document.getElementById('meTime').textContent = formatTime(meTotal + speakerElapsed);
+      } else {
+        document.getElementById('otherTime').textContent = formatTime(otherTotal + speakerElapsed);
+      }
+      updateBalanceBar(currentSpeaker === 'me' ? meTotal + speakerElapsed : meTotal, 
+                       currentSpeaker === 'other' ? otherTotal + speakerElapsed : otherTotal);
+    }
+    
+    const status = document.getElementById('status');
+    if (elapsed >= 240) {
+      status.textContent = 'STOP NOW!';
+      status.className = 'stop';
+    } else if (elapsed >= 210) {
+      status.textContent = 'WRAP UP!';
+      status.className = 'wrapup';
+    } else if (elapsed >= 180) {
+      status.textContent = '1 min left';
+      status.className = 'warning';
+    } else if (elapsed >= 120) {
+      status.textContent = 'Good ✓';
+      status.className = 'good';
+    } else {
+      status.textContent = 'Too Short';
+      status.className = 'tooshort';
+    }
+  }
+  
+  function logSpeaker(who) {
+    const now = Date.now();
+    const timestamp = getElapsedTime();
+    
+    if (currentSpeaker && speakerStartTime) {
+      const elapsed = (now - speakerStartTime) / 1000;
+      if (currentSpeaker === 'me') {
+        meTotal += elapsed;
+        meTurnLengths.push(elapsed);
+      } else {
+        otherTotal += elapsed;
+        otherTurnLengths.push(elapsed);
+      }
+    }
+    
+    if (currentSpeaker !== who) {
+      switchCount++;
+      speakerLog.push({ time: timestamp, speaker: who });
+      
+      const logDiv = document.getElementById('talkLog');
+      if (firstEntry) {
+        logDiv.innerHTML = '';
+        firstEntry = false;
+      }
+      
+      const entry = document.createElement('div');
+      entry.className = 'log-entry ' + who;
+      entry.innerHTML = '<strong>' + timestamp + '</strong> ' + (who === 'me' ? '🎤 ME' : '👤 OTHER');
+      logDiv.appendChild(entry);
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+    
+    document.getElementById('btnMe').classList.toggle('active', who === 'me');
+    document.getElementById('btnOther').classList.toggle('active', who === 'other');
+    
+    currentSpeaker = who;
+    speakerStartTime = now;
+    currentRambling = false;
+    
+    document.getElementById('rambleWarning').style.display = 'none';
+    updateTalkSummary();
+  }
+  
+  function updateTalkSummary() {
+    document.getElementById('switchCount').textContent = switchCount;
+    document.getElementById('meTime').textContent = formatTime(meTotal);
+    document.getElementById('otherTime').textContent = formatTime(otherTotal);
+    updateBalanceBar(meTotal, otherTotal);
+  }
+  
+  function updateBalanceBar(me, other) {
+    const total = me + other;
+    const mePct = total > 0 ? (me / total) * 100 : 50;
+    document.getElementById('balanceFill').style.setProperty('--me-pct', mePct + '%');
+  }
+  
+  function toggleWithinLimits() {
+    if (document.getElementById('withinLimits').checked) {
+      document.getElementById('timer').textContent = '~4:00';
+      document.getElementById('status').textContent = 'Within Limits';
+      document.getElementById('status').className = 'good';
+    }
+  }
+  
+  function logIssue() {
+    const timestamp = getElapsedTime();
+    
+    google.script.run.showReportIssueDialog(timestamp);
+    
+    var pollCount = 0;
+    var pollInterval = setInterval(function() {
+      pollCount++;
+      
+      google.script.run
+        .withSuccessHandler(function(issuesJson) {
+          if (issuesJson) {
+            clearInterval(pollInterval);
+            var issues = JSON.parse(issuesJson);
+            
+            issues.forEach(function(issue) {
+              issueReports.push(issue);
+              
+              var logDiv = document.getElementById('issueLog');
+              if (issueReports.length === 1) {
+                logDiv.innerHTML = '';
+              }
+              
+              var entry = document.createElement('div');
+              entry.className = 'log-entry issue';
+              entry.innerHTML = '<strong>' + issue.time + '</strong> ' + issue.category + ': ' + issue.description;
+              logDiv.appendChild(entry);
+              logDiv.scrollTop = logDiv.scrollHeight;
+            });
+            
+            document.getElementById('issueCount').textContent = 'Issues: ' + issueReports.length;
+          }
+          
+          if (pollCount > 60) {
+            clearInterval(pollInterval);
+          }
+        })
+        .getPendingIssues();
+    }, 1000);
+  }
+  
+  function formatIssuesForReport() {
+    if (issueReports.length === 0) return '';
+    
+    var formatted = issueReports.map(function(issue) {
+      return '[' + issue.time + '] ' + issue.category + ': ' + issue.description;
+    }).join(', ');
+    
+    return formatted;
+  }
+  
+  function logSession() {
+    const sessionId = document.getElementById('sessionIdInput').value;
+    if (!sessionId) {
+      alert('Enter or generate a Session ID first!');
+      return;
+    }
+    if (!currentTopic) {
+      alert('Select a Topic first!');
+      return;
+    }
+    if (!currentTaskType) {
+      alert('Select Task Type first!');
+      return;
+    }
+    
+    const manualQ = document.getElementById('manualQuestion').value;
+    const topicDesc = document.getElementById('topicDescription').value;
+    const notes = document.getElementById('sessionNotes').value;
+    const withinLimits = document.getElementById('withinLimits').checked;
+    const logString = speakerLog.map(e => e.time + ':' + e.speaker).join(' | ');
+    const issuesString = formatIssuesForReport();
+    const hasIssues = issueReports.length > 0;
+    
+    const totalTalk = meTotal + otherTotal;
+    const mePct = totalTalk > 0 ? Math.round((meTotal / totalTalk) * 100) : 50;
+    const otherPct = 100 - mePct;
+    const talkBalance = mePct + '% Me / ' + otherPct + '% Other';
+    
+    const avgSwitchTime = switchCount > 0 ? Math.round(totalTalk / switchCount) : 0;
+    
+    const longestMe = meTurnLengths.length > 0 ? Math.max(...meTurnLengths) : 0;
+    const longestOther = otherTurnLengths.length > 0 ? Math.max(...otherTurnLengths) : 0;
+    
+    google.script.run.withSuccessHandler(function(result) {
+      if (hasIssues) {
+        const report = formatIssuesForReport();
+        const openForm = confirm(result.msg + '\n\nYou reported ' + issueReports.length + ' issue(s). Open Report Form?\n\nIssue summary copied to clipboard.');
+        
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(report);
+        }
+        
+        if (openForm && result.reportFormUrl) {
+          window.open(result.reportFormUrl, '_blank');
+        }
+      } else {
+        alert(result.msg);
+      }
+      resetSession();
+    }).logAndArchiveSessionV2(
+      sessionId,
+      currentTaskType,
+      currentCategory,
+      currentTopic,
+      manualQ,
+      topicDesc,
+      notes,
+      hasIssues,
+      issuesString,
+      withinLimits, 
+      meTotal, 
+      otherTotal, 
+      talkBalance,
+      switchCount, 
+      avgSwitchTime,
+      longestMe,
+      longestOther,
+      rambleWarnings,
+      logString,
+      sessionStartTimestamp,
+      sessionEndTimestamp
+    );
+  }
+  
+  function resetSession() {
+    clearInterval(interval);
+    startTime = null;
+    sessionStartTimestamp = null;
+    sessionEndTimestamp = null;
+    currentSpeaker = null;
+    speakerStartTime = null;
+    meTotal = 0;
+    otherTotal = 0;
+    speakerLog = [];
+    switchCount = 0;
+    currentTaskType = null;
+    currentTopic = null;
+    currentCategory = null;
+    firstEntry = true;
+    rambleWarnings = 0;
+    currentRambling = false;
+    meTurnLengths = [];
+    otherTurnLengths = [];
+    issueReports = [];
+    
+    document.getElementById('timer').textContent = '0:00';
+    document.getElementById('status').textContent = 'Waiting';
+    document.getElementById('status').className = 'waiting';
+    document.getElementById('meTime').textContent = '0:00';
+    document.getElementById('otherTime').textContent = '0:00';
+    document.getElementById('switchCount').textContent = '0';
+    document.getElementById('btnMe').classList.remove('active');
+    document.getElementById('btnOther').classList.remove('active');
+    document.getElementById('btnClient').classList.remove('active');
+    document.getElementById('btnExpert').classList.remove('active');
+    document.getElementById('manualQuestion').value = '';
+    document.getElementById('topicDescription').value = '';
+    document.getElementById('expertDescriptionSection').style.display = 'none';
+    document.getElementById('sessionNotes').value = '';
+    document.getElementById('withinLimits').checked = false;
+    document.getElementById('talkLog').innerHTML = '<span style="color:#999;">Switches will appear here...</span>';
+    document.getElementById('issueLog').innerHTML = '<span style="color:#999;">No issues reported</span>';
+    document.getElementById('issueCount').textContent = 'Issues: 0';
+    document.getElementById('balanceFill').style.setProperty('--me-pct', '50%');
+    document.getElementById('rambleWarning').style.display = 'none';
+    document.getElementById('guide').innerHTML = 'Select task type above...';
+    document.getElementById('guide').className = '';
+    document.getElementById('sessionIdInput').value = '';
+    document.getElementById('topicInput').value = '';
+    document.getElementById('categoryDisplay').textContent = 'Category: -';
+    document.getElementById('btnStartStop').textContent = '▶ START';
+    document.getElementById('btnStartStop').classList.remove('running');
+    document.getElementById('previewSection').style.display = 'none';
+  }
+</script>

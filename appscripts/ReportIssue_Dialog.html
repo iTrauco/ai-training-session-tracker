@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    body { font-family: Arial, sans-serif; font-size: 12px; display: flex; flex-direction: column; }
+    .header { padding: 10px; background: #fff; border-bottom: 1px solid #ddd; }
+    h3 { margin: 0 0 5px 0; font-size: 14px; }
+    .timestamp { background: #E3F2FD; padding: 5px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; }
+    .scroll-area { flex: 1; overflow-y: auto; padding: 10px; }
+    .field-group { margin-bottom: 10px; border: 1px solid #e0e0e0; border-radius: 6px; padding: 8px; background: #fafafa; }
+    .field-label { display: block; font-weight: bold; margin-bottom: 4px; font-size: 12px; }
+    .field-label .emoji { margin-right: 4px; }
+    input[type="text"] { width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px; margin-top: 5px; }
+    input[type="text"]:focus { border-color: #2196F3; outline: none; }
+    .quick-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+    .quick-btn { 
+      padding: 4px 8px; 
+      font-size: 10px; 
+      border: 2px solid #ccc; 
+      border-radius: 12px; 
+      background: white; 
+      color: #666; 
+      cursor: pointer; 
+      font-weight: bold;
+    }
+    .quick-btn:hover { background: #f0f0f0; border-color: #999; }
+    .quick-btn.selected { 
+      background: #4CAF50 !important; 
+      color: white !important; 
+      border-color: #4CAF50 !important;
+    }
+    .quick-btn.selected::after { content: ' ✓'; }
+    .footer { padding: 10px; background: #fff; border-top: 1px solid #ddd; }
+    .selection-count { 
+      background: #4CAF50; 
+      color: white; 
+      padding: 5px 10px; 
+      border-radius: 4px; 
+      text-align: center;
+      font-weight: bold;
+      font-size: 11px;
+      margin-bottom: 8px;
+      display: none;
+    }
+    .selection-count.visible { display: block; }
+    .btn-row { display: flex; gap: 8px; }
+    button.main-btn { flex: 1; padding: 10px; font-size: 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn-submit { background: #ccc; color: #888; cursor: not-allowed; }
+    .btn-submit.ready { background: #4CAF50; color: white; cursor: pointer; }
+    .btn-cancel { background: #9E9E9E; color: white; }
+    .optional-label { font-size: 9px; color: #888; margin-top: 5px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h3>⚠️ Report Violation</h3>
+    <div class="timestamp">🕐 <span id="issueTimestamp"><?= timestamp ?></span></div>
+  </div>
+  
+  <div class="scroll-area">
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">🚫</span> Task Abuse</label>
+      <div class="quick-btns">
+        <span class="quick-btn" data-field="1">Repeated Calling</span>
+        <span class="quick-btn" data-field="1">Abrupt Ending</span>
+        <span class="quick-btn" data-field="1">Not Engaging</span>
+      </div>
+      <span class="optional-label">Additional (optional):</span>
+      <input type="text" id="text1" placeholder="Details..." oninput="checkReady()" />
+    </div>
+    
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">🎤</span> Unprofessional Format</label>
+      <div class="quick-btns">
+        <span class="quick-btn" data-field="2">Not Q&A Format</span>
+        <span class="quick-btn" data-field="2">Lying Down</span>
+        <span class="quick-btn" data-field="2">In Car</span>
+        <span class="quick-btn" data-field="2">Walking Around</span>
+      </div>
+      <span class="optional-label">Additional (optional):</span>
+      <input type="text" id="text2" placeholder="Details..." oninput="checkReady()" />
+    </div>
+    
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">📋</span> Off-Topic</label>
+      <div class="quick-btns">
+        <span class="quick-btn" data-field="3">Deviated From Topic</span>
+        <span class="quick-btn" data-field="3">About "Anything"</span>
+        <span class="quick-btn" data-field="3">Vague Session</span>
+      </div>
+      <span class="optional-label">Additional (optional):</span>
+      <input type="text" id="text3" placeholder="Details..." oninput="checkReady()" />
+    </div>
+    
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">👤</span> No Introduction</label>
+      <div class="quick-btns">
+        <span class="quick-btn" data-field="4">No Name</span>
+        <span class="quick-btn" data-field="4">No Topic</span>
+      </div>
+      <span class="optional-label">Additional (optional):</span>
+      <input type="text" id="text4" placeholder="Details..." oninput="checkReady()" />
+    </div>
+    
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">🎮</span> Multitasking</label>
+      <div class="quick-btns">
+        <span class="quick-btn" data-field="5">Distracted</span>
+        <span class="quick-btn" data-field="5">Gaming</span>
+        <span class="quick-btn" data-field="5">Eating</span>
+      </div>
+      <span class="optional-label">Additional (optional):</span>
+      <input type="text" id="text5" placeholder="Details..." oninput="checkReady()" />
+    </div>
+    
+    <div class="field-group">
+      <label class="field-label"><span class="emoji">❓</span> Other</label>
+      <input type="text" id="text6" placeholder="Describe other issue..." oninput="checkReady()" />
+    </div>
+  </div>
+  
+  <div class="footer">
+    <div class="selection-count" id="selectionCount">✓ Ready to submit</div>
+    <div class="btn-row">
+      <button class="main-btn btn-cancel" onclick="google.script.host.close()">Cancel</button>
+      <button class="main-btn btn-submit" id="submitBtn" onclick="submitIssues()" disabled>Submit Report</button>
+    </div>
+  </div>
+  
+  <script>
+    var timestamp = '<?= timestamp ?>';
+    var selectedButtons = {1: [], 2: [], 3: [], 4: [], 5: [], 6: []};
+    
+    document.querySelectorAll('.quick-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var field = this.getAttribute('data-field');
+        var btnText = this.textContent.replace(' ✓', '');
+        
+        if (this.classList.contains('selected')) {
+          this.classList.remove('selected');
+          var idx = selectedButtons[field].indexOf(btnText);
+          if (idx > -1) selectedButtons[field].splice(idx, 1);
+        } else {
+          this.classList.add('selected');
+          selectedButtons[field].push(btnText);
+        }
+        
+        checkReady();
+      });
+    });
+    
+    function checkReady() {
+      var hasSelection = false;
+      
+      for (var key in selectedButtons) {
+        if (selectedButtons[key].length > 0) hasSelection = true;
+      }
+      
+      for (var i = 1; i <= 6; i++) {
+        var textVal = document.getElementById('text' + i).value.trim();
+        if (textVal) hasSelection = true;
+      }
+      
+      var submitBtn = document.getElementById('submitBtn');
+      var countDiv = document.getElementById('selectionCount');
+      
+      if (hasSelection) {
+        submitBtn.disabled = false;
+        submitBtn.classList.add('ready');
+        countDiv.classList.add('visible');
+      } else {
+        submitBtn.disabled = true;
+        submitBtn.classList.remove('ready');
+        countDiv.classList.remove('visible');
+      }
+    }
+    
+    function getFieldValue(fieldNum) {
+      var textVal = document.getElementById('text' + fieldNum).value.trim();
+      var btnVals = selectedButtons[fieldNum] || [];
+      
+      var combined = [];
+      if (btnVals.length > 0) combined.push(btnVals.join(', '));
+      if (textVal) combined.push(textVal);
+      
+      return combined.join(' - ');
+    }
+    
+    function submitIssues() {
+      var submitBtn = document.getElementById('submitBtn');
+      if (submitBtn.disabled) return;
+      
+      var issues = [];
+      
+      var fields = [
+        { num: 1, label: '🚫 Task Abuse' },
+        { num: 2, label: '🎤 Unprofessional Format' },
+        { num: 3, label: '📋 Off-Topic' },
+        { num: 4, label: '👤 No Introduction' },
+        { num: 5, label: '🎮 Multitasking' },
+        { num: 6, label: '❓ Other' }
+      ];
+      
+      fields.forEach(function(f) {
+        var val = getFieldValue(f.num);
+        if (val) {
+          issues.push({ category: f.label, description: val, time: timestamp });
+        }
+      });
+      
+      if (issues.length === 0) return;
+      
+      google.script.run
+        .withSuccessHandler(function() {
+          google.script.host.close();
+        })
+        .receiveIssueReport(JSON.stringify(issues));
+    }
+  </script>
+</body>
+</html>
